@@ -1,3 +1,4 @@
+import { authHeader } from "@/lib/supabase/session"
 import type { McpPrompt, McpResource, McpServer, McpTool } from "@/types/mcp"
 
 export type McpCatalog = {
@@ -55,10 +56,13 @@ async function mcpRequest<T>(body: unknown): Promise<T> {
   try {
     response = await fetch("/api/mcp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
       body: JSON.stringify(body),
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "로그인이 필요합니다.") {
+      throw new McpApiError(error.message)
+    }
     throw new McpApiError("MCP 서버에 요청하지 못했습니다.")
   }
 

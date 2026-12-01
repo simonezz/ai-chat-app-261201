@@ -59,10 +59,10 @@
 ## 저장소 (STORAGE)
 
 * 채팅 세션과 MCP 서버 설정은 **Supabase Postgres**에 저장한다.
-* 브라우저에서 익명 로그인(`signInAnonymously`) 후 publishable key로 접근한다. RLS는 `auth.uid()` 행만 허용한다.
+* 이메일 회원가입과 로그인 후 publishable key로 접근한다. RLS는 본인 `auth.uid()` 행만 허용하고, 익명 계정은 막는다.
 * localStorage는 Supabase 인증 세션 보관에만 쓴다. 앱 데이터 키는 이전 후 지운다.
 * 서비스 롤 키는 클라이언트에 두지 않는다.
-* 공용/공유 PC에서는 브라우저 데이터 삭제에 주의한다. MCP env·헤더는 익명 계정 행에 남는다.
+* 공용/공유 PC에서는 브라우저 데이터 삭제에 주의한다. MCP env·헤더는 로그인한 계정 행에 남는다.
 
 ---
 

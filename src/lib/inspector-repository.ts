@@ -1,12 +1,8 @@
 import { sampleServers } from "@/lib/mcp-config"
-import {
-  clearLocalInspector,
-  readLocalInspector,
-  type InspectorStore,
-} from "@/lib/mcp-storage"
+import { clearLocalInspector, type InspectorStore } from "@/lib/mcp-storage"
 import { fail, patchPreferences } from "@/lib/supabase/db"
 import { getSupabase } from "@/lib/supabase/client"
-import { ensureAnonymousSession } from "@/lib/supabase/session"
+import { requireUser } from "@/lib/supabase/session"
 import type { McpServer, McpTransport } from "@/types/mcp"
 
 type ServerRow = {
@@ -33,32 +29,22 @@ const samples: InspectorStore = {
 }
 
 export async function loadInspector(): Promise<InspectorStore> {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   const remote = await fetchInspector(userId)
-  const local = readLocalInspector()
-
-  if (remote.ready) {
-    clearLocalInspector()
-    return remote.store
-  }
-  if (local) {
-    await writeInspector(userId, local)
-    clearLocalInspector()
-    return local
-  }
-  if (remote.store.servers.length) return remote.store
+  clearLocalInspector()
+  if (remote.ready || remote.store.servers.length) return remote.store
   return samples
 }
 
 export async function reloadInspector(): Promise<InspectorStore | null> {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   const remote = await fetchInspector(userId)
   if (!remote.ready && !remote.store.servers.length) return null
   return remote.store
 }
 
 export async function saveInspector(store: InspectorStore) {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   await writeInspector(userId, store)
 }
 

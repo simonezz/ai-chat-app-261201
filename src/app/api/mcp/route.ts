@@ -8,8 +8,12 @@ import {
   readResource,
 } from "@/lib/mcp-session"
 import type { McpServer, McpTransport } from "@/types/mcp"
+import { requireRequestUser } from "@/lib/supabase/request-user"
 
 export async function POST(request: Request) {
+  const user = await requireRequestUser(request)
+  if (!user) return errorResponse("로그인이 필요합니다.", 401)
+
   let body: unknown
   try {
     body = await request.json()

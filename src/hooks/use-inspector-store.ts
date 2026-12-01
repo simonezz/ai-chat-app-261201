@@ -3,10 +3,11 @@
 import { useEffect, useSyncExternalStore } from "react"
 
 import { loadInspector, reloadInspector, saveInspector } from "@/lib/inspector-repository"
+import { onAuthUser } from "@/lib/supabase/session"
 import type { InspectorStore } from "@/lib/mcp-storage"
 
 type InspectorSnap = {
-  status: "loading" | "ready" | "error"
+  status: "loading" | "ready" | "error" | "signedOut"
   error: string | null
   store: InspectorStore
 }
@@ -19,6 +20,7 @@ let started = false
 let listening = false
 let writing = false
 let writeAgain = false
+let activeUserId: string | null | undefined
 
 function emit(next: InspectorSnap) {
   snap = next
@@ -42,8 +44,21 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-function startInspectorSync() {
+function applyUser(userId: string | null) {
   if (typeof window === "undefined") return
+  if (activeUserId === userId && (userId === null ? snap.status === "signedOut" : started)) return
+  activeUserId = userId
+  started = false
+  if (!userId) {
+    emit({ status: "signedOut", error: null, store: emptyStore })
+    return
+  }
+  emit(loadingSnap)
+  startInspectorSync()
+}
+
+function startInspectorSync() {
+  if (typeof window === "undefined" || !activeUserId) return
   if (!listening) {
     listening = true
     window.addEventListener("focus", onFocus)
@@ -53,13 +68,18 @@ function startInspectorSync() {
   void reloadFromRemote(true)
 }
 
+onAuthUser((user) => applyUser(user?.id ?? null))
+
 async function reloadFromRemote(initial: boolean) {
+  const userId = activeUserId
   try {
     const store = initial ? await loadInspector() : await reloadInspector()
+    if (activeUserId !== userId) return
     if (!store) return
     if (!initial && (writing || snap.status !== "ready")) return
     emit({ status: "ready", error: null, store })
   } catch (error) {
+    if (activeUserId !== userId) return
     if (initial) started = false
     emit({
       status: snap.status === "ready" && !initial ? "ready" : "error",
@@ -75,6 +95,8 @@ function onFocus() {
 }
 
 async function persist(store: InspectorStore) {
+  const userId = activeUserId
+  if (!userId) return
   writeAgain = true
   if (writing) return
   writing = true
@@ -83,10 +105,12 @@ async function persist(store: InspectorStore) {
       writeAgain = false
       const current = snap.store
       await saveInspector(current)
+      if (activeUserId !== userId) return
       if (snap.store !== current) writeAgain = true
       else if (snap.error) emit({ ...snap, error: null })
     }
   } catch (error) {
+    if (activeUserId !== userId) return
     if (snap.store === store || snap.store) {
       emit({
         ...snap,
@@ -105,6 +129,7 @@ function commit(next: InspectorStore) {
 }
 
 export function retryInspector() {
+  if (!activeUserId) return
   if (snap.status === "ready") {
     if (snap.error) void persist(snap.store)
     return
@@ -118,7 +143,7 @@ export function useInspectorStore() {
   const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
   useEffect(() => {
-    startInspectorSync()
+    if (activeUserId) startInspectorSync()
   }, [])
 
   return {

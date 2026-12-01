@@ -20,15 +20,18 @@ import {
   X,
 } from "lucide-react"
 
+import { AccountMenu } from "@/components/auth/account-menu"
 import { MessageBubble } from "@/components/chat/message-bubble"
 import { PurinFace } from "@/components/chat/purin-face"
 import { SessionSidebar } from "@/components/chat/session-sidebar"
 import { WaterBalloons } from "@/components/chat/water-balloons"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/hooks/use-auth"
 import { flushChatPersist, useChatSessions } from "@/hooks/use-chat-sessions"
 import { useInspectorStore } from "@/hooks/use-inspector-store"
 import { applyChatEvent, readChatStream } from "@/lib/chat-stream"
+import { authHeader } from "@/lib/supabase/session"
 import { fileToAttachment } from "@/lib/image"
 import type { ChatAttachment, ChatMessage } from "@/types/chat"
 import { cn } from "cn"
@@ -36,6 +39,7 @@ import { cn } from "cn"
 const MAX_ATTACHMENTS = 3
 
 export function Chat() {
+  const { user } = useAuth()
   const {
     sessions,
     activeSession,
@@ -134,7 +138,7 @@ export function Chat() {
 
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeader()) },
         body: JSON.stringify({
           messages: nextMessages
             .filter((message) => message.id !== assistantMessage.id)
@@ -257,16 +261,6 @@ export function Chat() {
         {storageError ? (
           <>
             <p>{storageError}</p>
-            {storageError.startsWith("익명") ? (
-              <a
-                href="https://supabase.com/dashboard/project/mtexmpqkujniqdoaxsnh/auth/providers"
-                className="underline"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Anonymous Sign-Ins 설정
-              </a>
-            ) : null}
             <Button type="button" onClick={retryStorage}>
               다시 시도
             </Button>
@@ -356,6 +350,10 @@ export function Chat() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              <AccountMenu
+                email={user?.email ?? ""}
+                className="text-[var(--purin-beret)] hover:bg-[var(--purin-butter)]"
+              />
               <Link
                 href="/inspector"
                 className={cn(

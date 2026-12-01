@@ -1,4 +1,5 @@
 import { createChatStream, readServers } from "@/lib/gemini-chat"
+import { requireRequestUser } from "@/lib/supabase/request-user"
 
 type IncomingAttachment = {
   mimeType: string
@@ -12,6 +13,9 @@ type IncomingMessage = {
 }
 
 export async function POST(request: Request) {
+  const user = await requireRequestUser(request)
+  if (!user) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 })
+
   const apiKey = process.env.GEMINI_API_KEY
   const model = process.env.GEMINI_MODEL
 

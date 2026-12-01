@@ -1,8 +1,8 @@
 import type { ChatMessage, ChatSession, ChatStore, ChatToolCall } from "@/types/chat"
-import { createEmptyStore, clearLocalChatStore, readLocalChatStore } from "@/lib/chat-storage"
+import { createEmptyStore, clearLocalChatStore } from "@/lib/chat-storage"
 import { fail, patchPreferences, toIso, toMs } from "@/lib/supabase/db"
 import { getSupabase } from "@/lib/supabase/client"
-import { ensureAnonymousSession } from "@/lib/supabase/session"
+import { requireUser } from "@/lib/supabase/session"
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -26,26 +26,26 @@ type MessageRow = {
 }
 
 export async function loadChat(): Promise<ChatStore> {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   const remote = await fetchChat(userId)
   if (remote) {
     clearLocalChatStore()
     return remote
   }
 
-  const initial = withIds(readLocalChatStore() ?? createEmptyStore())
-  await replaceChat(userId, initial)
   clearLocalChatStore()
+  const initial = createEmptyStore()
+  await replaceChat(userId, initial)
   return initial
 }
 
 export async function reloadChat(): Promise<ChatStore | null> {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   return fetchChat(userId)
 }
 
 export async function persistChatDiff(previous: ChatStore | null, next: ChatStore) {
-  const userId = await ensureAnonymousSession()
+  const userId = await requireUser()
   const prevSessions = new Map((previous?.sessions ?? []).map((session) => [session.id, session]))
   const removed = [...prevSessions.keys()].filter(
     (id) => !next.sessions.some((session) => session.id === id)

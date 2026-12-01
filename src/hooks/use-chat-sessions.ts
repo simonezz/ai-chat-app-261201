@@ -3,11 +3,12 @@
 import { useEffect, useSyncExternalStore } from "react"
 
 import { loadChat, persistChatDiff, reloadChat } from "@/lib/chat-repository"
+import { onAuthUser } from "@/lib/supabase/session"
 import { createSession, titleFromMessage } from "@/lib/chat-storage"
 import type { ChatMessage, ChatSession, ChatStore } from "@/types/chat"
 
 type ChatSnap = {
-  status: "loading" | "ready" | "error"
+  status: "loading" | "ready" | "error" | "signedOut"
   error: string | null
   store: ChatStore
 }
@@ -27,6 +28,7 @@ let listening = false
 let timer: ReturnType<typeof setTimeout> | null = null
 let flushing = false
 let flushAgain = false
+let activeUserId: string | null | undefined
 
 function emit(next: ChatSnap) {
   snap = next
@@ -50,8 +52,24 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-function startChatSync() {
+function applyUser(userId: string | null) {
   if (typeof window === "undefined") return
+  if (activeUserId === userId && (userId === null ? snap.status === "signedOut" : started)) return
+  activeUserId = userId
+  started = false
+  lastSaved = null
+  if (timer) clearTimeout(timer)
+  timer = null
+  if (!userId) {
+    emit({ status: "signedOut", error: null, store: emptyStore })
+    return
+  }
+  emit(loadingSnap)
+  startChatSync()
+}
+
+function startChatSync() {
+  if (typeof window === "undefined" || !activeUserId) return
   if (!listening) {
     listening = true
     window.addEventListener("focus", onFocus)
@@ -62,14 +80,19 @@ function startChatSync() {
   void reloadFromRemote(true)
 }
 
+onAuthUser((user) => applyUser(user?.id ?? null))
+
 async function reloadFromRemote(initial: boolean) {
+  const userId = activeUserId
   try {
     const store = initial ? await loadChat() : await reloadChat()
+    if (activeUserId !== userId) return
     if (!store) return
     if (!initial && (timer || flushing || snap.status !== "ready")) return
     lastSaved = store
     emit({ status: "ready", error: null, store })
   } catch (error) {
+    if (activeUserId !== userId) return
     if (initial) started = false
     emit({
       status: snap.status === "ready" && !initial ? "ready" : "error",
@@ -97,11 +120,12 @@ function schedulePersist() {
 }
 
 export async function flushChatPersist() {
+  const userId = activeUserId
   if (timer) {
     clearTimeout(timer)
     timer = null
   }
-  if (snap.status !== "ready") return
+  if (snap.status !== "ready" || !userId) return
   flushAgain = true
   if (flushing) return
   flushing = true
@@ -110,11 +134,13 @@ export async function flushChatPersist() {
       flushAgain = false
       const store = snap.store
       await persistChatDiff(lastSaved, store)
+      if (activeUserId !== userId) return
       if (snap.store === store) lastSaved = store
       else flushAgain = true
     }
-    if (snap.error) emit({ ...snap, error: null })
+    if (activeUserId === userId && snap.error) emit({ ...snap, error: null })
   } catch (error) {
+    if (activeUserId !== userId) return
     emit({
       ...snap,
       error: errorText(error, "대화를 저장하지 못했습니다."),
@@ -132,6 +158,7 @@ function commit(updater: (prev: ChatStore) => ChatStore, when: "now" | "soon") {
 }
 
 export function retryChat() {
+  if (!activeUserId) return
   if (snap.status === "ready") {
     if (snap.error) void flushChatPersist()
     return
@@ -145,7 +172,8 @@ export function useChatSessions() {
   const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
   useEffect(() => {
-    startChatSync()
+    const userId = activeUserId
+    if (userId) startChatSync()
   }, [])
 
   const store = current.store

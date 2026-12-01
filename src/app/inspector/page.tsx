@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 
+import { AuthGate } from "@/components/auth/auth-gate"
 import { Inspector } from "@/components/inspector/inspector"
 
 export const metadata: Metadata = {
@@ -17,7 +18,9 @@ export default function InspectorPage() {
         </div>
       }
     >
-      <Inspector />
+      <AuthGate>
+        <Inspector />
+      </AuthGate>
     </Suspense>
   )
 }

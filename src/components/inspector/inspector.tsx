@@ -5,16 +5,19 @@ import Link from "next/link"
 import { ArrowLeft, Download, Upload } from "lucide-react"
 import { cn } from "cn"
 
+import { AccountMenu } from "@/components/auth/account-menu"
 import { ServerDetail } from "@/components/inspector/server-detail"
 import { ServerSidebar } from "@/components/inspector/server-sidebar"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/hooks/use-auth"
 import { useInspectorStore } from "@/hooks/use-inspector-store"
 import { disconnectServer } from "@/lib/mcp-api"
 import { draftError, serversFromJsonText, serversToJson } from "@/lib/mcp-config"
 import type { McpServer, McpServerDraft } from "@/types/mcp"
 
 export function Inspector() {
+  const { user } = useAuth()
   const { servers, selectedId, commit, ready, error, retry } = useInspectorStore()
   const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState("")
@@ -110,16 +113,6 @@ export function Inspector() {
         {error ? (
           <>
             <p>{error}</p>
-            {error.startsWith("익명") ? (
-              <a
-                href="https://supabase.com/dashboard/project/mtexmpqkujniqdoaxsnh/auth/providers"
-                className="underline"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Anonymous Sign-Ins 설정
-              </a>
-            ) : null}
             <Button type="button" onClick={retry}>
               다시 시도
             </Button>
@@ -152,6 +145,7 @@ export function Inspector() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <AccountMenu email={user?.email ?? ""} className="text-[#f7f6f2] hover:bg-white/15 hover:text-[#f7f6f2]" />
             <Button
               type="button"
               variant="ghost"
