@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "콩순이",
+  title: "콩순이톡",
   description: "콩순이와 함께하는 Gemini 채팅",
 }
 
