@@ -23,6 +23,7 @@ import {
 import { MessageBubble } from "@/components/chat/message-bubble"
 import { PurinFace } from "@/components/chat/purin-face"
 import { SessionSidebar } from "@/components/chat/session-sidebar"
+import { WaterBalloons } from "@/components/chat/water-balloons"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { flushChatPersist, useChatSessions } from "@/hooks/use-chat-sessions"
@@ -251,7 +252,8 @@ export function Chat() {
 
   if (!storageReady) {
     return (
-      <div className="arcade-chat flex h-dvh flex-col items-center justify-center gap-3 px-6 text-center text-sm">
+      <div className="arcade-chat relative flex h-dvh flex-col items-center justify-center gap-3 px-6 text-center text-sm">
+        <WaterBalloons variant="sky" />
         {storageError ? (
           <>
             <p>{storageError}</p>
@@ -277,8 +279,9 @@ export function Chat() {
   }
 
   return (
-    <div className="arcade-chat flex h-dvh w-full flex-col">
-    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-2 py-2 sm:px-4 sm:py-3">
+    <div className="arcade-chat relative flex h-dvh w-full flex-col">
+    <WaterBalloons variant="sky" />
+    <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-2 py-2 sm:px-4 sm:py-3">
       <div className="purin-shell relative flex min-h-0 flex-1 overflow-hidden rounded-[1.75rem]">
         {desktopSidebarOpen ? (
           <div className="hidden h-full md:block">
@@ -377,7 +380,9 @@ export function Chat() {
             </div>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-0 flex-1">
+            <WaterBalloons variant="pane" />
+            <div className="absolute inset-0 z-10 overflow-y-auto">
             <div className="flex flex-col gap-4 px-4 py-6">
               {messages.length === 0 ? (
                 <div className="purin-empty rounded-2xl px-4 py-10 text-center">
@@ -399,6 +404,7 @@ export function Chat() {
                 ))
               )}
               <div ref={bottomRef} />
+            </div>
             </div>
           </div>
 
